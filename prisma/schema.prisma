@@ -1,0 +1,350 @@
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/programa_regulacion_peso/nextjs_space/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  PAUSED
+  INACTIVE
+}
+
+enum ProgramType {
+  GRUPAL
+  INDIVIDUAL
+  PREMIUM
+}
+
+// Módulos/objetivos de programa
+enum ProgramModule {
+  WEIGHT     // Control de peso
+  METABOLIC  // Regulación metabólica
+  WELLBEING  // Bienestar sistémico
+}
+
+enum ProgramPhase {
+  RESET
+  NUTRIR
+  ACTIVAR
+  SOSTENER
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentPlanType {
+  SINGLE
+  TWO_INSTALLMENTS
+  THREE_INSTALLMENTS
+}
+
+enum DigestiveStatus {
+  BUENO
+  REGULAR
+  PROBLEMATICO
+}
+
+enum ResourceType {
+  PDF
+  VIDEO
+  AUDIO
+  CHECKLIST
+}
+
+enum ResourceVisibility {
+  PRIMARY    // Visible por defecto
+  SECONDARY  // Visible como recurso secundario
+  HIDDEN     // Oculto, accesible bajo "ver más"
+}
+
+enum BodyState {
+  LIGERO
+  CARGADO
+  DOLOR
+  INFLAMACION
+}
+
+enum CapacityLevel {
+  BAJA
+  MEDIA
+  BUENA
+}
+
+model User {
+  id                  String        @id @default(cuid())
+  name                String?
+  email               String        @unique
+  emailVerified       DateTime?
+  image               String?
+  password            String?       // Optional for Google SSO users
+  role                UserRole      @default(USER)
+  status              UserStatus    @default(ACTIVE)
+  programType         ProgramType?
+  programModule       ProgramModule? // Objetivo/módulo elegido
+  currentPhase        ProgramPhase?
+  phaseStartedAt      DateTime?      // Fecha inicio de fase actual (para sugerencias)
+  allowThreePayments  Boolean       @default(false)
+  hasCompletedForm    Boolean       @default(false)
+  hasPaid             Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  healthForm          HealthForm?
+  payments            Payment[]
+  journalEntries      JournalEntry[]
+  messages            Message[]     @relation("UserMessages")
+  adminMessages       Message[]     @relation("AdminMessages")
+  dailyCheckIns       DailyCheckIn[]
+  facilitatorNotes    FacilitatorNote[]
+  softAlerts          SoftAlert[]
+  accounts            Account[]
+  sessions            Session[]
+  interactions        UserInteraction[]
+  resourceUnlocks     ResourceUnlock[]
+}
+
+// NextAuth.js models for OAuth
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model HealthForm {
+  id                    String          @id @default(cuid())
+  userId                String          @unique
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  age                   Int
+  healthHistory         String          @db.Text
+  currentSymptoms       String          @db.Text
+  energyLevel           Int
+  stressLevel           Int
+  digestiveStatus       DigestiveStatus
+  expectations          String          @db.Text
+  previousTreatments    String          @db.Text
+  disclaimer            Boolean         @default(true)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount            Float
+  currency          String          @default("USD")
+  status            PaymentStatus   @default(PENDING)
+  paymentPlanType   PaymentPlanType
+  installmentNumber Int             @default(1)
+  totalInstallments Int             @default(1)
+  stripeSessionId   String?
+  stripePaymentId   String?
+  dueDate           DateTime?
+  paidAt            DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+model Resource {
+  id          String             @id @default(cuid())
+  title       String
+  description String?            @db.Text
+  type        ResourceType
+  phase       ProgramPhase
+  fileUrl     String
+  cloudPath   String?
+  isPublic    Boolean            @default(false)
+  visibility  ResourceVisibility @default(PRIMARY)
+  order       Int                @default(0)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model JournalEntry {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content     String    @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Tracking de interacciones del usuario para lógica de aparición de recursos
+model UserInteraction {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interactionType String        // VIDEO_VIEWED, PHASE_ENTERED, RESOURCE_REQUESTED
+  resourceId      String?       // ID del recurso si aplica
+  phase           ProgramPhase? // Fase relacionada si aplica
+  metadata        String?       @db.Text // JSON con datos adicionales
+  createdAt       DateTime      @default(now())
+
+  @@index([userId])
+  @@index([interactionType])
+  @@index([userId, interactionType])
+}
+
+// Desbloqueos manuales de recursos por facilitador
+model ResourceUnlock {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resourceId  String
+  unlockedBy  String       // ID del admin que desbloqueó
+  reason      String?      @db.Text
+  createdAt   DateTime     @default(now())
+
+  @@unique([userId, resourceId])
+  @@index([userId])
+}
+
+model Message {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation("UserMessages", fields: [userId], references: [id], onDelete: Cascade)
+  adminId     String?
+  admin       User?     @relation("AdminMessages", fields: [adminId], references: [id])
+  content     String    @db.Text
+  isFromUser  Boolean   @default(true)
+  isRead      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+model ContactSubmission {
+  id          String    @id @default(cuid())
+  name        String
+  email       String
+  subject     String
+  message     String    @db.Text
+  status      String    @default("NEW")
+  createdAt   DateTime  @default(now())
+}
+
+// Evaluación inicial de visitantes - IRO (Índice de Regulación del Organismo)
+model Evaluation {
+  id                String    @id @default(cuid())
+  // Datos opcionales del visitante
+  email             String?
+  userId            String?   // Se puede ligar después si el usuario se registra
+  // Respuestas de la evaluación (JSON)
+  answers           String    @db.Text // JSON con todas las respuestas
+  // Scores por módulo (JSON)
+  moduleScores      String    @db.Text // JSON: { carga: 0-100, nutricion: 0-100, activacion: 0-100, regulacion: 0-100 }
+  // Resultado calculado
+  iro               Int       // Índice de Regulación del Organismo (0-100)
+  recommendedPhase  String    // RESET, NUTRIR, ACTIVAR, SOSTENER
+  // Objetivo seleccionado
+  selectedObjective String?   // WEIGHT, METABOLIC, WELLBEING
+  // Metadata
+  completedAt       DateTime  @default(now())
+  ipHash            String?   // Hash anónimo para estadísticas
+  userAgent         String?   @db.Text
+  
+  @@index([recommendedPhase])
+  @@index([completedAt])
+  @@index([iro])
+  @@index([selectedObjective])
+}
+
+model DailyCheckIn {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkInDate     DateTime      @db.Date // Solo fecha, sin hora
+  energyLevel     Int           // 1-5
+  stressLevel     Int           // 1-5
+  bodyState       BodyState
+  emotionalState  Int           // 1-5
+  capacityLevel   CapacityLevel // Calculado automáticamente
+  regulatorMessage String       @db.Text
+  suggestion      String        @db.Text
+  createdAt       DateTime      @default(now())
+
+  @@unique([userId, checkInDate])
+  @@index([userId])
+  @@index([checkInDate])
+}
+
+// Notas privadas del facilitador - Solo para PREMIUM
+model FacilitatorNote {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content     String    @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+enum AlertType {
+  LOW_ENERGY
+  HIGH_STRESS
+  BODY_DISCOMFORT
+  LOW_EMOTIONAL
+}
+
+enum AlertStatus {
+  ACTIVE
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+// Alertas suaves para el facilitador - Solo para PREMIUM
+model SoftAlert {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertType   AlertType
+  status      AlertStatus   @default(ACTIVE)
+  description String        @db.Text
+  daysCount   Int           // Número de días consecutivos detectados
+  createdAt   DateTime      @default(now())
+  resolvedAt  DateTime?
+
+  @@index([userId])
+  @@index([status])
+}

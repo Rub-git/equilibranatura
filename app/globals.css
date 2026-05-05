@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-cream: #FDF8F4;
+  --color-terracotta: #C4785A;
+  --color-terracotta-light: #D4A574;
+  --color-sage: #8B9A7D;
+  --color-sage-dark: #6B7A5D;
+  --color-warm-brown: #8B7355;
+  --color-text: #5D5348;
+  --color-text-light: #8B7355;
+}
+
+@layer base {
+  body {
+    @apply bg-[#FDF8F4] text-[#5D5348];
+    font-family: 'Georgia', serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-[#8B7355];
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-[#C4785A] hover:bg-[#A66048] text-white px-6 py-3 rounded-lg transition-all duration-300 font-medium;
+  }
+
+  .btn-secondary {
+    @apply bg-[#8B9A7D] hover:bg-[#6B7A5D] text-white px-6 py-3 rounded-lg transition-all duration-300 font-medium;
+  }
+
+  .btn-outline {
+    @apply border-2 border-[#C4785A] text-[#C4785A] hover:bg-[#C4785A] hover:text-white px-6 py-3 rounded-lg transition-all duration-300 font-medium;
+  }
+
+  .card {
+    @apply bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow duration-300;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 rounded-lg border border-[#D4A574]/30 focus:border-[#C4785A] focus:ring-2 focus:ring-[#C4785A]/20 outline-none transition-all duration-300 bg-white;
+  }
+
+  .section-container {
+    @apply max-w-6xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+}
+
+/* Hide hydration errors */
+[data-hydration-error] {
+  display: none !important;
+}
+
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FDF8F4;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D4A574;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #C4785A;
+}
